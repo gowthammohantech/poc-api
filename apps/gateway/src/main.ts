@@ -25,6 +25,7 @@ async function bootstrap() {
     .setVersion('0.1.0')
     .addTag('health')
     .addTag('chat')
+    .addTag('teams')
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);

@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import chat, health
+from app.routers import chat, health, teams
 
 
 def create_app() -> FastAPI:
@@ -15,6 +15,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, prefix="/v1", tags=["health"])
     app.include_router(chat.router, prefix="/v1", tags=["chat"])
+    app.include_router(teams.router, prefix="/v1", tags=["teams"])
 
     return app
 
