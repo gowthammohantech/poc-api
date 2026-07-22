@@ -1,0 +1,25 @@
+services:
+  ai-core:
+    build: ./apps/ai-core
+    container_name: ai-core
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=dev
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/v1/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  gateway:
+    build: ./apps/gateway
+    container_name: gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - APP_ENV=dev
+      - AI_CORE_URL=http://ai-core:8000
+    depends_on:
+      ai-core:
+        condition: service_healthy
