@@ -20,11 +20,19 @@ export class TeamsService {
   private readonly aiCoreUrl = process.env.AI_CORE_URL ?? 'http://ai-core:8000';
   private readonly appId = process.env.MICROSOFT_APP_ID ?? '';
   private readonly appPassword = process.env.MICROSOFT_APP_PASSWORD ?? '';
+  // Set for a single-tenant Azure Bot; leave blank for a multi-tenant bot.
+  private readonly appTenantId = process.env.MICROSOFT_APP_TENANT_ID ?? '';
 
-  // Multi-tenant token endpoint. Cached in memory until shortly before expiry.
-  private static readonly TOKEN_URL =
-    'https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token';
+  // Cached in memory until shortly before expiry.
   private cachedToken?: { token: string; expiresAt: number };
+
+  // Single-tenant bots must mint the token at their own tenant's endpoint;
+  // multi-tenant bots use the shared botframework.com endpoint.
+  private get tokenUrl(): string {
+    return this.appTenantId
+      ? `https://login.microsoftonline.com/${this.appTenantId}/oauth2/v2.0/token`
+      : 'https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token';
+  }
 
   async handleActivity(activity: TeamsActivity): Promise<TeamsReplyDto> {
     // Teams also sends non-message activities (conversationUpdate, typing, ...).
@@ -103,7 +111,7 @@ export class TeamsService {
 
     let res: Response;
     try {
-      res = await fetch(TeamsService.TOKEN_URL, {
+      res = await fetch(this.tokenUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: form.toString(),
