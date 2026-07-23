@@ -16,6 +16,10 @@ export interface TeamsActivity {
   from?: { id?: string };
   conversation?: { id?: string };
   channelId?: string;
+  /** Bot Connector base URL to POST the reply back to. */
+  serviceUrl?: string;
+  /** Inbound activity id, used as the replyToId when replying. */
+  id?: string;
 }
 
 /** Documentation-only model for Swagger (`@ApiBody`). Not used at runtime. */
@@ -34,6 +38,15 @@ export class TeamsActivityDto {
 
   @ApiPropertyOptional({ example: 'msteams', description: 'Originating channel.' })
   channelId?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://smba.trafficmanager.net/emea/',
+    description: 'Bot Connector base URL to post the reply back to.',
+  })
+  serviceUrl?: string;
+
+  @ApiPropertyOptional({ example: '1699999999999', description: 'Inbound activity id (replyToId).' })
+  id?: string;
 }
 
 export class TeamsReplyDto {

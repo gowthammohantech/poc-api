@@ -20,6 +20,8 @@ services:
     environment:
       - APP_ENV=dev
       - AI_CORE_URL=http://ai-core:8000
+      - MICROSOFT_APP_ID=${MICROSOFT_APP_ID:-}
+      - MICROSOFT_APP_PASSWORD=${MICROSOFT_APP_PASSWORD:-}
     depends_on:
       ai-core:
         condition: service_healthy
