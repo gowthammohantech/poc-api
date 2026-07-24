@@ -3,7 +3,6 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe, Logger } from '@nestjs/common';
-import cors from '@fastify/cors';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -19,21 +18,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
-  await app.register(cors, {
-    origin: [
-      'https://prodelixirfilingswebui.z29.web.core.windows.net',
-      '*',
-    ],
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'Accept',
-      'X-Requested-With',
-    ],
-    credentials: true,
-  });
 
   const config = new DocumentBuilder()
     .setTitle('Gateway API')

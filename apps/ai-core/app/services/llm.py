@@ -2,15 +2,19 @@
 
 Kept small and reusable so routers stay thin. Stateless single-shot for now;
 conversation memory / tools can be layered on later.
+
+The system prompt (Lixi's persona + Elixir Global product knowledge) comes from
+`app/prompts/*.md` via `app.services.persona`.
 """
 
 import os
 
 from openai import OpenAI
 
-_DEFAULT_SYSTEM_PROMPT = (
-    "You are a helpful assistant for Microsoft Teams. Be concise and friendly."
-)
+from app.services.persona import build_system_prompt
+
+# Shown to the user when the model call fails, so the bot stays responsive.
+FALLBACK_REPLY = "Sorry, I'm having trouble right now. Please try again in a moment."
 
 # Built lazily on first use so importing this module never fails when the API
 # key is absent (e.g. local dev without OpenRouter configured).
@@ -39,7 +43,9 @@ def _get_client() -> OpenAI:
 def generate_reply(message: str) -> str:
     """Return an LLM completion for a single user message."""
     model = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
-    system_prompt = os.environ.get("OPENROUTER_SYSTEM_PROMPT", _DEFAULT_SYSTEM_PROMPT)
+    # Env var is a deliberate full override for experiments; the real prompt
+    # lives in app/prompts/.
+    system_prompt = os.environ.get("OPENROUTER_SYSTEM_PROMPT") or build_system_prompt()
 
     resp = _get_client().chat.completions.create(
         model=model,

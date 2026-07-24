@@ -1,16 +1,26 @@
+import logging
+
 from fastapi import APIRouter
 
 from app.schemas.chat import ChatRequest, ChatResponse
+from app.services.llm import FALLBACK_REPLY, generate_reply
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post(
     "/chat",
     response_model=ChatResponse,
     summary="Chat with the bot",
-    description="Echo stub. Replace the body with a real model call once wiring lands.",
+    description="Generates a reply as Lixi via the LLM (OpenAI SDK -> OpenRouter).",
 )
 def chat(req: ChatRequest) -> ChatResponse:
-    # TODO: swap for real model call (owns model choice, prompt, retrieval, tools).
-    return ChatResponse(reply=f"echo: {req.message}")
+    try:
+        reply = generate_reply(req.message)
+    except Exception:
+        # Keep the endpoint responsive; surface the real cause in logs.
+        logger.exception("LLM reply failed")
+        reply = FALLBACK_REPLY
+
+    return ChatResponse(reply=reply)

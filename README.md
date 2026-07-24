@@ -17,6 +17,7 @@ Two services, one contract. A monorepo housing the **Gateway** (NestJS + Fastify
 - [Available Commands Reference](#available-commands-reference)
 - [API Endpoints](#api-endpoints)
 - [Swagger / API Documentation](#swagger--api-documentation)
+- [Lixi Persona & Product Knowledge](#lixi-persona--product-knowledge)
 - [Shared Proto — Contract Management](#shared-proto--contract-management)
 - [Development Workflow](#development-workflow)
 - [Ground Rules](#ground-rules)
@@ -78,10 +79,20 @@ Lixi-API/
 │           ├── routers/
 │           │   ├── __init__.py
 │           │   ├── health.py      # GET /v1/health
-│           │   └── chat.py        # POST /v1/chat (echo stub)
-│           └── schemas/
+│           │   ├── chat.py        # POST /v1/chat
+│           │   └── teams.py       # POST /v1/teams (Microsoft Teams messages)
+│           ├── schemas/
+│           │   ├── __init__.py
+│           │   ├── chat.py        # Pydantic models (ChatRequest, ChatResponse)
+│           │   └── teams.py       # Pydantic models (TeamsRequest, TeamsResponse)
+│           ├── services/
+│           │   ├── __init__.py
+│           │   ├── llm.py         # OpenAI SDK -> OpenRouter, generate_reply()
+│           │   └── persona.py     # Composes the system prompt from prompts/
+│           └── prompts/
 │               ├── __init__.py
-│               └── chat.py        # Pydantic models (ChatRequest, ChatResponse)
+│               ├── persona.md     # Who Lixi is, tone, grounding rules
+│               └── products.md    # Static Elixir Global product knowledge
 │
 ├── packages/
 │   └── shared-proto/              # OpenAPI spec + generated TypeScript client
@@ -316,14 +327,16 @@ Gateway will be running at `http://localhost:3000`.
 | Method | Endpoint      | Description                            | Request Body                          | Response                                     |
 | ------ | ------------- | -------------------------------------- | ------------------------------------- | -------------------------------------------- |
 | `GET`  | `/v1/health`  | Liveness check                         | —                                     | `{ "status": "ok", "service": "gateway" }`   |
-| `POST` | `/v1/chat`    | Send a message (proxied to ai-core)    | `{ "message": "hello" }`             | `{ "reply": "echo: hello", "source": "ai-core" }` |
+| `POST` | `/v1/chat`    | Send a message (proxied to ai-core)    | `{ "message": "what is HROpal?" }`   | `{ "reply": "HROpal is our enterprise HR and payroll platform…", "source": "ai-core" }` |
+| `POST` | `/v1/teams`   | Microsoft Teams bot endpoint           | Teams Activity payload                | `{ "type": "message", "text": "…" }`         |
 
 ### AI Core (port 8000)
 
 | Method | Endpoint      | Description                            | Request Body                          | Response                                     |
 | ------ | ------------- | -------------------------------------- | ------------------------------------- | -------------------------------------------- |
 | `GET`  | `/v1/health`  | Liveness check                         | —                                     | `{ "status": "ok", "service": "ai-core" }`  |
-| `POST` | `/v1/chat`    | Chat with the bot (echo stub)          | `{ "message": "hello" }`             | `{ "reply": "echo: hello" }`                |
+| `POST` | `/v1/chat`    | Chat with Lixi (LLM-backed)            | `{ "message": "what is HROpal?" }`   | `{ "reply": "HROpal is our enterprise HR and payroll platform…" }` |
+| `POST` | `/v1/teams`   | Teams message → Lixi reply             | `{ "message": "…", "conversation_id": "conv-1", "user_id": "u-1" }` | `{ "reply": "…", "conversation_id": "conv-1" }` |
 
 ### Smoke Test
 
@@ -367,6 +380,42 @@ Both services auto-generate interactive API docs:
 | ---------- | --------------------------------- | -------------------------------- | --------------------------------------- |
 | Gateway    | http://localhost:3000/docs        | —                                | —                                       |
 | AI Core    | http://localhost:8000/docs        | http://localhost:8000/redoc      | http://localhost:8000/openapi.json      |
+
+---
+
+## Lixi Persona & Product Knowledge
+
+The bot answers as **Lixi**, Elixir Global's enterprise AI agent. Its system prompt is
+composed at startup from two Markdown files — no code change needed to edit copy:
+
+| File                                       | Contents                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `apps/ai-core/app/prompts/persona.md`      | Who Lixi is, tone, grounding rules, out-of-scope topics           |
+| `apps/ai-core/app/prompts/products.md`     | Static Elixir Global product knowledge (HROpal, Elixir Books, Elixir POS) |
+
+`apps/ai-core/app/services/persona.py` reads both and composes them into one system
+prompt, cached for the life of the process. `generate_reply()` in
+`app/services/llm.py` uses it for **both** `/v1/chat` and `/v1/teams`.
+
+### Editing what Lixi knows
+
+1. Edit `persona.md` (behaviour) or `products.md` (product facts).
+2. Restart ai-core — `docker compose restart ai-core`, or let `uvicorn --reload` pick it up.
+3. Re-ask. The prompt is cached per process, so a restart is required.
+
+> **Grounding**: `persona.md` instructs Lixi to answer Elixir product questions *only*
+> from `products.md`, and to say it doesn't know rather than invent features, pricing,
+> or client names. If you add products, add them to `products.md` — don't rely on the
+> model's own knowledge.
+
+### Overriding the prompt entirely
+
+Set `OPENROUTER_SYSTEM_PROMPT` to replace persona **and** product knowledge in one shot.
+Intended for experiments only; the committed Markdown is the real source of truth.
+
+> **Note**: `products.md` documents 3 of 11 proprietary products. This is a static
+> snapshot — it will need retrieval (vectors) rather than a bigger prompt as the
+> portfolio grows.
 
 ---
 
